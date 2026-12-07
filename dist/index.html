@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Interface SmartScanCargo para análise de imagens de raio X e HEMD.">
   <title>SmartCargoV4</title>
-  <link rel="stylesheet" href="style.css?v=20261207-02">
+  <link rel="stylesheet" href="style.css?v=20260920-15">
   <style>
     /* Abas adicionais do SmartCargoV4; não altera o CSS principal. */
     .sc-tabs { display: flex; gap: 8px; margin: 22px 0 18px; border-bottom: 2px solid #cbd5e1; }
@@ -82,15 +82,6 @@
         <button id="uploadButton" class="action-button" type="button">UpLoad Images</button>
         <button id="undoButton" class="action-button" type="button" disabled>Passo Anterior</button>
         <button id="resetButton" class="action-button" type="button">Restaurar Início</button>
-      </section>
-      <section class="region-toolbar" aria-label="Carregamento por região">
-        <button id="regionToggle" class="action-button region-toggle" type="button" aria-expanded="false" aria-controls="regionForm">Carregar Imagens de Uma Região Específica</button>
-        <form id="regionForm" class="region-form" hidden>
-          <label for="regionStart">Imagem inicial:</label>
-          <input id="regionStart" type="number" min="1" step="1" required placeholder="Ex.: 150">
-          <button id="regionLoad" class="action-button region-load" type="submit">Carregar</button>
-        </form>
-        <span id="regionIndicator" class="region-indicator" role="status" hidden></span>
       </section>
       <section class="image-section">
         <h1>Raio-X Image</h1>
@@ -299,7 +290,7 @@
       [...criteriaBody.rows].sort((a,b) => collator.compare(a.cells[0].textContent.trim(), b.cells[0].textContent.trim())).forEach(row => criteriaBody.appendChild(row));
     })();
   </script>
-  <script src="script.js?v=20261207-02"></script>
+  <script src="script.js?v=20261207-01"></script>
   <script>
     (() => {
       const report = document.getElementById('reportText');
