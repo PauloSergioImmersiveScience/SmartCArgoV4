@@ -5,11 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Interface SmartScanCargo para análise de imagens de raio X e HEMD.">
   <title>SmartCargoV4</title>
-  <link rel="stylesheet" href="style.css?v=20260920-15">
+  <link rel="stylesheet" href="style.css?v=20261207-03">
   <style>
     /* Abas adicionais do SmartCargoV4; não altera o CSS principal. */
     .sc-tabs { display: flex; gap: 8px; margin: 22px 0 18px; border-bottom: 2px solid #cbd5e1; }
     .sc-tab { font: inherit; color: #334155; font-weight: 700; padding: 12px 20px; border: 1px solid #cbd5e1; border-bottom: none; background: #f1f5f9; border-radius: 10px 10px 0 0; cursor: pointer; }
+    .sc-close-system { margin-left: auto; align-self: center; padding: 10px 16px; border: 1px solid #b91c1c; border-radius: 8px; background: #b91c1c; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .sc-close-system:hover { background: #991b1b; }
+    .sc-close-system:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
     .sc-tab:hover { background: #e0f2fe; }
     .sc-tab[aria-selected="true"] { background: #075985; border-color: #075985; color: #fff; }
     .sc-tab:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
@@ -72,16 +75,28 @@
       <div id="status" class="status" role="status" aria-live="polite">Selecione a pasta principal para começar.</div>
     </header>
 
-    <nav class="sc-tabs" role="tablist" aria-label="Áreas do SmartCargo">
+    <div class="sc-navigation" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:2px solid #cbd5e1;margin:22px 0 18px">
+    <nav class="sc-tabs" style="margin:0;border-bottom:0" role="tablist" aria-label="Áreas do SmartCargo">
       <button class="sc-tab" id="scTabAnalysis" type="button" role="tab" aria-controls="scPanelAnalysis" aria-selected="true" tabindex="0">Página Principal</button>
       <button class="sc-tab" id="scTabCriteria" type="button" role="tab" aria-controls="scPanelCriteria" aria-selected="false" tabindex="-1">Critérios de Análise</button>
     </nav>
+    <button id="closeSystemButton" class="sc-close-system" type="button">Fechar Sistema</button>
+    </div>
 
     <div id="scPanelAnalysis" role="tabpanel" aria-labelledby="scTabAnalysis">
       <section class="toolbar" aria-label="Controles principais">
         <button id="uploadButton" class="action-button" type="button">UpLoad Images</button>
         <button id="undoButton" class="action-button" type="button" disabled>Passo Anterior</button>
         <button id="resetButton" class="action-button" type="button">Restaurar Início</button>
+      </section>
+      <section class="region-toolbar" aria-label="Carregamento por região">
+        <button id="regionToggle" class="action-button region-toggle" type="button" aria-expanded="false" aria-controls="regionForm">Carregar Imagens de Uma Região Específica</button>
+        <form id="regionForm" class="region-form" hidden>
+          <label for="regionStart">Imagem inicial:</label>
+          <input id="regionStart" type="number" min="1" step="1" required placeholder="Ex.: 150">
+          <button id="regionLoad" class="action-button region-load" type="submit">Carregar</button>
+        </form>
+        <span id="regionIndicator" class="region-indicator" role="status" hidden></span>
       </section>
       <section class="image-section">
         <h1>Raio-X Image</h1>
@@ -225,6 +240,17 @@
         passwordInput.focus();
       });
       const SESSION_KEY = "SmartCargoV4.authenticated";
+      document.getElementById("closeSystemButton").addEventListener("click", () => {
+        if (!window.confirm("Deseja fechar o sistema? Alterações não salvas serão perdidas.")) return;
+        try {
+          sessionStorage.removeItem(SESSION_KEY);
+          sessionStorage.removeItem("SmartCargoV4.activeTab");
+        } catch (error) { console.warn("Sessão indisponível", error); }
+        appShell.hidden = true;
+        appShell.style.display = "none";
+        window.close();
+        if (!window.closed) window.location.reload();
+      });
       function showApp() {
         loginError.textContent = "";
         loginScreen.style.display = "none";
@@ -290,7 +316,7 @@
       [...criteriaBody.rows].sort((a,b) => collator.compare(a.cells[0].textContent.trim(), b.cells[0].textContent.trim())).forEach(row => criteriaBody.appendChild(row));
     })();
   </script>
-  <script src="script.js?v=20261207-01"></script>
+  <script src="script.js?v=20261207-03"></script>
   <script>
     (() => {
       const report = document.getElementById('reportText');
