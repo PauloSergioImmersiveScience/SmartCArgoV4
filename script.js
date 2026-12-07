@@ -39,6 +39,7 @@ const state = {
   items: [],
   completedIndices: new Set(),
   currentPosition: -1,
+  regionStart: null,
   boxes: [],
   history: [],
   xrayUrl: null,
@@ -132,6 +133,14 @@ async function writeCompletedIndices() {
 }
 
 function findNextPendingPosition(afterPosition = -1) {
+  // A região é uma revisão sequencial, inclusive de imagens já analisadas.
+  // Não retorna ao começo nem acessa imagens anteriores ao limite escolhido.
+  if (state.regionStart !== null) {
+    for (let position = afterPosition + 1; position < state.items.length; position++) {
+      if (state.items[position].index >= state.regionStart) return position;
+    }
+    return -1;
+  }
   if (!state.items.length) return -1;
   for (let offset = 1; offset <= state.items.length; offset += 1) {
     const position = (afterPosition + offset) % state.items.length;
@@ -173,6 +182,12 @@ function showMessage(title, message) {
 }
 
 async function finishPendingQueue() {
+  if (state.regionStart !== null) {
+    await showMessage("Região concluída", `Não existem mais imagens na sequência a partir da Imagem${state.regionStart}.`);
+    clearDisplayedState(true);
+    setStatus("Sequência da região concluída. Sistema restaurado ao estado inicial.", "success");
+    return;
+  }
   await showMessage(
     "Análise concluída",
     "Não existem mais imagens pendentes para análise. O sistema retornará ao início."
@@ -221,6 +236,7 @@ async function readDatasetHandle() {
 async function activateDataset(handle) {
   const items = await discoverItems(handle);
   if (!items.length) throw new Error("A pasta selecionada não contém diretórios Imagem<índice>.");
+  resetRegion();
   clearDisplayedState(false);
   state.rootHandle = handle;
   state.savedRootHandle = handle;
@@ -968,11 +984,82 @@ elements.xrayCanvas.addEventListener("pointerup", event => {
   setStatus(`Bounding box ${state.boxes.length} criada e equalizada.`, "success");
 });
 
+const regionToggle = document.querySelector("#regionToggle");
+const regionForm = document.querySelector("#regionForm");
+const regionStartInput = document.querySelector("#regionStart");
+const regionLoad = document.querySelector("#regionLoad");
+const regionIndicator = document.querySelector("#regionIndicator");
+
+function resetRegion() {
+  state.regionStart = null;
+  regionIndicator.hidden = true;
+  regionIndicator.textContent = "";
+  regionForm.hidden = true;
+  regionToggle.setAttribute("aria-expanded", "false");
+  regionStartInput.value = "";
+}
+
+regionToggle.addEventListener("click", () => {
+  regionForm.hidden = !regionForm.hidden;
+  regionToggle.setAttribute("aria-expanded", String(!regionForm.hidden));
+  if (!regionForm.hidden) regionStartInput.focus();
+});
+
+regionForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const index = Number(regionStartInput.value);
+  if (!Number.isSafeInteger(index) || index < 1) {
+    setStatus("Informe um número inteiro positivo para a imagem inicial.", "error");
+    return;
+  }
+  if (state.currentPosition >= 0 && !window.confirm("Iniciar uma nova sequência? Alterações ainda não salvas na análise atual poderão ser perdidas.")) return;
+  regionLoad.disabled = true;
+  regionToggle.disabled = true;
+  elements.upload.disabled = true;
+  elements.reset.disabled = true;
+  elements.datasetPath.disabled = true;
+  try {
+    if (!state.rootHandle) await chooseAndActivateDataset();
+    const position = state.items.findIndex(item => item.index === index);
+    if (position < 0) throw new Error(`O dataset não contém a Imagem${index}. Informe um número existente.`);
+    await loadItem(position);
+    state.regionStart = index;
+    state.history = [];
+    regionStartInput.value = String(index);
+    regionForm.hidden = false;
+    regionToggle.setAttribute("aria-expanded", "true");
+    regionIndicator.textContent = `Região ativa: Imagem${index} até Imagem${state.items[state.items.length - 1].index}`;
+    regionIndicator.hidden = false;
+    updateControls();
+  } catch (error) {
+    if (state.rootHandle) {
+      regionStartInput.value = String(index);
+      regionForm.hidden = false;
+      regionToggle.setAttribute("aria-expanded", "true");
+    }
+    if (error.name !== "AbortError") setStatus(error.message, "error");
+  } finally {
+    regionLoad.disabled = false;
+    regionToggle.disabled = false;
+    elements.upload.disabled = false;
+    elements.reset.disabled = false;
+    elements.datasetPath.disabled = false;
+    updateControls();
+  }
+});
+
 elements.upload.addEventListener("click", async () => {
   try {
     // No estado inicial, o usuário sempre pode escolher um novo dataset.
     // Isso evita que o botão fique preso ao diretório salvo anteriormente.
     if (state.currentPosition < 0) {
+      if (state.regionStart !== null && state.rootHandle) {
+        const position = findNextPendingPosition(-1);
+        if (position < 0) { await finishPendingQueue(); return; }
+        pushHistory();
+        await loadItem(position);
+        return;
+      }
       await chooseAndActivateDataset();
       const selectedPosition = await askInitialChoice();
       const initialPosition = selectedPosition >= 0
@@ -1080,7 +1167,7 @@ elements.report.addEventListener("click", async () => {
       try {
         pushHistory();
         await loadItem(nextPosition);
-        setStatus(`Relatorio${index}.txt salvo e ${PROGRESS_FILE_NAME} atualizado. Imagem${state.items[nextPosition].index} carregada como próxima pendente.`, "success");
+        setStatus(`Relatorio${index}.txt salvo e ${PROGRESS_FILE_NAME} atualizado. Imagem${state.items[nextPosition].index} carregada como ${state.regionStart !== null ? "próxima da região" : "próxima pendente"}.`, "success");
       } catch (nextError) {
         setStatus(`Relatorio${index}.txt salvo e ${PROGRESS_FILE_NAME} atualizado, mas a próxima imagem não pôde ser carregada: ${nextError.message}`, "error");
       }
@@ -1106,6 +1193,7 @@ function clearDisplayedState(clearFolder = true) {
   state.draftBox = null;
   state.reportBeforeEdit = null;
   if (clearFolder) {
+    resetRegion();
     state.rootHandle = null;
     state.savedRootHandle = null;
     state.items = [];
